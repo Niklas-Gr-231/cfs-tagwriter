@@ -5,7 +5,7 @@ Requires a desktop display (on Linux, use xvfb-run). Optional --screenshots DIR
 uses ImageMagick for development captures; normal test runs do not require it.
 """
 from copy import deepcopy
-import json,os,sys,tempfile,time,subprocess
+import json,os,sys,tempfile,time,subprocess,threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -66,6 +66,8 @@ with tempfile.TemporaryDirectory() as directory,patch('cfs_desktop.refresh_menu_
   if '--screenshots' not in sys.argv:return
   root.update();subprocess.run(['import','-display',os.environ['DISPLAY'],'-window',str((widget or root).winfo_id()),str(Path(sys.argv[sys.argv.index('--screenshots')+1]).resolve()/name)],check=True)
  settle();idle()
+ assert app.progress.winfo_ismapped()
+ assert app.progress.winfo_rooty()+app.progress.winfo_height()<=root.winfo_rooty()+root.winfo_height()
  assert app.read_button.master is app.write_button.master
  section=app.tag_actions.master
  assert section.cget('text')=='02   NFC-Tag lesen & schreiben'
@@ -188,7 +190,23 @@ with tempfile.TemporaryDirectory() as directory,patch('cfs_desktop.refresh_menu_
         for i,(key,action) in enumerate((('new','copy_created'),('updated','copy_updated'),('unchanged','copy_unchanged')))]
   prepared={'preview':{'plan':plan},'details':{row['identity']:{'filename':'synthetic.json','changes':{}} for row in plan}}
   with patch('cfs_slicer_sync.prepare',return_value=prepared) as prepare,patch('cfs_slicer_sync.apply',return_value={'materials':[]}) as apply:
-   app.show_slicer_sync();settle();idle();sync=app.slicer_sync_fields
+   gate=threading.Event()
+   def slow_prepare(*args,progress=None,**kwargs):
+    progress({'phase':'Test: Verbindung und Slicerprofile prüfen…'})
+    gate.wait(3)
+    return prepared
+   prepare.side_effect=slow_prepare
+   try:
+    app.show_slicer_sync();settle(.12);assert app.busy
+    bar=app.main_page_fields['progress'];assert bar.winfo_ismapped()
+    first=float(bar.cget('value'));settle(.12)
+    assert float(bar.cget('value'))!=first,'Activity bar did not animate while sync waited'
+    assert 'Verbindung' in app.status_var.get()
+    shot('slicer-sync-busy-'+mode+'.png')
+    app.report_progress({'phase':'Test: Profile abgleichen','current':1,'total':3});settle(.06)
+    assert str(bar.cget('mode'))=='determinate' and float(bar.cget('value'))==1 and float(bar.cget('maximum'))==3
+   finally:gate.set()
+   idle();prepare.side_effect=None;sync=app.slicer_sync_fields
    assert prepare.call_count==1 and sync['state']['counts']=={'new':1,'updated':1,'unchanged':1}
    assert 'Slicer → Drucker' in sync['apply'].cget('text')
    sync['check'].invoke();idle();assert prepare.call_count==2

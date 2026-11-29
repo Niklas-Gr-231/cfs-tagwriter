@@ -4,13 +4,30 @@ Desktop-Werkzeug für eigene Filamentprofile und RFID-Aufkleber an Creality-CFS-
 Die Anwendung liest und beschreibt MIFARE-Classic-Tags über einen Arduino,
 verwaltet die Zuordnung zum Filamentprofil und erzeugt 40 × 30 mm Swatch-Etiketten.
 
-**App 3.8.1 · Druckerdienst 2.1.0 · Arduino-Bridge 1.1.0**
+**App 3.8.2 · Druckerdienst 2.1.0 · Arduino-Bridge 1.1.0**
 
 Eigener Projektcode ist unter **PolyForm Noncommercial 1.0.0** verfügbar.
 Nichtkommerzielle Nutzung, Änderungen und Weitergabe sind nach den
 Lizenzbedingungen erlaubt. Die Rechte an Fremdkomponenten richten sich nach
 deren eigenen Lizenzen. Die vollständigen Bedingungen stehen in
 [LICENSE](LICENSE) und [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Einblicke in die App
+
+Echte Aufnahmen der Oberfläche mit **ausschließlich künstlichen Demo-Daten**.
+Profile, Farben, Rollennummern und Tag-UIDs sind Beispiele; es wurden keine
+persönlichen Profile, Druckerzugänge oder Desktop-Inhalte aufgenommen.
+Die Werte sind keine Kalibrierempfehlung.
+
+| Lesen und Schreiben · Dunkel | Zwei Tags · Hell |
+| --- | --- |
+| ![Tag lesen und Profilwahl im dunklen Modus](docs/screenshots/main-dark.png) | ![Getrennte Erfolgsanzeigen für zwei Demo-Tags im hellen Modus](docs/screenshots/two-tags-light.png) |
+| Etikettenvorschau · Hell | Slicerabgleich · Dunkel |
+| ![40-mal-30-mm-Etikett aus einem erfundenen Profil](docs/screenshots/labels-light.png) | ![Neue, geänderte und unveränderte Demo-Profile im Slicerabgleich](docs/screenshots/profile-sync-dark.png) |
+
+[Galerie und Angaben zur Erstellung](docs/SCREENSHOTS.md)
+
+## Funktionen
 
 Das Projekt bietet folgende Funktionen.
 

@@ -127,7 +127,7 @@ def show(app,tk,ttk,dialogs,codec):
             try:
                 paths=source_files or sorted(Path(source_folder).expanduser().glob('*.json'))
                 if not paths:raise ValueError('Keine JSON-Filamentprofile im gewählten Ordner. Bitte den Profilordner wählen.')
-                return {'prepared':prepare(app.registry,paths,secret,dependencies)}
+                return {'prepared':prepare(app.registry,paths,secret,dependencies,progress=app.report_progress)}
             except Exception as error:return {'error':str(error)}
         def done(reply):
             if state['closed']:return
@@ -161,7 +161,7 @@ def show(app,tk,ttk,dialogs,codec):
         from cfs_slicer_sync import apply
         prepared=state['prepared'];secret=password.get();running(True);result.set('Slicerstand auf den Drucker übernehmen…')
         def work():
-            try:return {'result':apply(app.registry,prepared,secret)}
+            try:return {'result':apply(app.registry,prepared,secret,progress=app.report_progress)}
             except Exception as error:return {'error':str(error)}
         def done(reply):
             state['prepared']=None;state['pending']=0;running(False)

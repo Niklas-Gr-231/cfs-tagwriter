@@ -1,7 +1,11 @@
-**3.8.1 · 27.11.2026 · Lesen und Schreiben gemeinsam in Punkt 02**
+**3.8.2 · 28.11.2026 · Startanzeige und sichtbarer Synchronisierungsfortschritt**
 
-- „Tag lesen“ und „Tag schreiben“ stehen gemeinsam in „02 NFC-Tag lesen & schreiben“.
-- Schreibvorschau, Hinweise, Ergebnisse und beide Tag-Statusfelder bleiben dort zusammen.
-- Die separate Schreibsektion unten entfällt. Etiketten für das gewählte Filament
-  lassen sich weiterhin direkt im gemeinsamen Aktionsbereich öffnen.
+- Kleines Startfenster in der gewählten Ansicht. Module und gespeicherte
+  Einstellungen laden im Hintergrund; anschließend werden Drucker und Profile geprüft.
+- Sichtbarer Ladebalken auf allen Hauptfenster-Unterseiten, auch beim Slicerabgleich.
+  Echte Profilzahlen ergeben einen Fortschritt, unbekannte Dauer eine laufende Animation.
+- Anfangs bereits als unbestimmt angelegte Balken starten nun zuverlässig.
+- Wiederholte lokale Profilzuordnungs-Abfragen vermeiden erneutes Lesen und Validieren.
+  Gespeicherte Änderungen, Dateiaustausch, beschädigte und gelöschte Dateien werden
+  weiterhin bei der nächsten Abfrage erkannt. Slicerwerte behalten Vorrang.
 - Druckerdienst bleibt 2.1.0, Arduino-Bridge bleibt 1.1.0.

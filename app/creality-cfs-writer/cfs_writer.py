@@ -570,10 +570,11 @@ def make_application(tk, ttk, dialogs, codec, bridge_factory, list_ports, demo=F
             scrollbar.grid(row=0,column=1,sticky='ns')
             self.log_widget.configure(yscrollcommand=scrollbar.set)
 
-            footer = ttk.Frame(outer)
-            footer.grid(row=5, column=0, sticky="ew", pady=(7, 0))
+            # Keep connection/activity visible even when the main form is scrolled.
+            footer = ttk.Frame(root,padding=(20,7,20,10))
+            footer.pack(side='bottom',fill='x',before=self.main_canvas)
             footer.columnconfigure(0, weight=1)
-            ttk.Label(footer, textvariable=self.status_var, style="Hint.TLabel", wraplength=700).grid(row=0, column=0, sticky="w")
+            ttk.Label(footer, textvariable=self.status_var, style="Hint.TLabel", wraplength=620).grid(row=0, column=0, sticky="w")
             self.progress = ttk.Progressbar(footer, mode="indeterminate", length=100)
             self.progress.grid(row=0, column=1, sticky="e", padx=(8, 0))
 
@@ -617,6 +618,7 @@ def make_application(tk, ttk, dialogs, codec, bridge_factory, list_ports, demo=F
         def load_initial_printer(self):
             result = {'firmware': None, 'firmware_error': '', 'materials': None, 'error': None}
             if not demo and self.registry.printer.get('ip'):
+                self.report_progress({'phase':'Verbindung zum Drucker und Firmware prüfen…'})
                 from cfs_firmware_check import check_printer, FirmwareHistory
                 try:
                     result['firmware'] = check_printer(self.registry, self.data_dir, self.remembered_ssh_password())
@@ -624,6 +626,7 @@ def make_application(tk, ttk, dialogs, codec, bridge_factory, list_ports, demo=F
                     result['firmware_error'] = str(error)
                     try:result['firmware'] = FirmwareHistory(self.data_dir).pending(self.registry.printer['ip'])
                     except (OSError, ValueError, AttributeError):pass
+            self.report_progress({'phase':'Filamentprofile laden und Zuordnungen prüfen…'})
             try:result['materials'] = self.registry.materials()
             except Exception as error:result['error'] = error
             return result
@@ -2453,33 +2456,29 @@ def make_application(tk, ttk, dialogs, codec, bridge_factory, list_ports, demo=F
         def report_progress(self,update):
             self.events.put(('progress',self._operation_id,update))
 
+        def progress_bars(self):
+            bars=[self.progress]
+            for name in ('setup_fields','update_page_fields','main_page_fields'):
+                fields=getattr(self,name,{})
+                bar=fields.get('progress')
+                if bar is not None and bar.winfo_exists():bars.append(bar)
+            return bars
+
         def display_progress(self,update):
             from cfs_progress import describe
-            self.status_var.set(describe(update))
-            bars=[self.progress]
-            fields=getattr(self,'setup_fields',{})
-            if fields.get('window') is not None and fields['window'].winfo_exists():
-                fields['progress_text'].set(describe(update));bars.append(fields['progress'])
-            page=getattr(self,'update_page_fields',{})
-            if page.get('window') is not None and page['window'].winfo_exists():
-                page['progress_text'].set(describe(update));bars.append(page['progress'])
-            current,total=update.get('current'),update.get('total')
-            known=isinstance(current,(int,float)) and isinstance(total,(int,float)) and total>0
-            for bar in bars:
-                if known:
-                    bar.stop();bar.configure(mode='determinate',maximum=total,value=max(0,min(current,total)))
-                elif str(bar.cget('mode'))!='indeterminate':
-                    bar.configure(mode='indeterminate',maximum=100,value=0);bar.start(30)
+            from cfs_progress import show_activity
+            text=describe(update);self.status_var.set(text)
+            for name in ('setup_fields','update_page_fields'):
+                fields=getattr(self,name,{})
+                if fields.get('window') is not None and fields['window'].winfo_exists():fields['progress_text'].set(text)
+            for bar in self.progress_bars():show_activity(bar,update)
 
         def finish_progress(self,success=True):
-            bars=[self.progress];fields=getattr(self,'setup_fields',{})
-            if fields.get('window') is not None and fields['window'].winfo_exists():
-                fields['progress_text'].set('Abgeschlossen' if success else 'Fehlgeschlagen – Meldung beachten')
-                bars.append(fields['progress'])
-            page=getattr(self,'update_page_fields',{})
-            if page.get('window') is not None and page['window'].winfo_exists():
-                page['progress_text'].set('Abgeschlossen' if success else 'Fehlgeschlagen – Meldung beachten');bars.append(page['progress'])
-            for bar in bars:
+            for name in ('setup_fields','update_page_fields'):
+                fields=getattr(self,name,{})
+                if fields.get('window') is not None and fields['window'].winfo_exists():
+                    fields['progress_text'].set('Abgeschlossen' if success else 'Fehlgeschlagen – Meldung beachten')
+            for bar in self.progress_bars():
                 bar.stop();bar.configure(mode='determinate',maximum=1,value=1 if success else 0)
 
         def run_operation(self,label,function,on_success):
@@ -2795,38 +2794,51 @@ def main(argv=None):
         print("Die Tkinter-Oberfläche fehlt. Installiere die benötigten Pakete:\n" + INSTALL_COMMAND, file=sys.stderr)
         return 1
     try:
-        codec = importlib.import_module("cfs_codec")
-        registry_module = importlib.import_module("cfs_registry")
-        registry_path = args.registry or registry_module.DEFAULT_REGISTRY_PATH
-        registry = registry_module.ProfileRegistry(registry_path) if registry_path.exists() else None
-        if args.demo:
-            bridge_factory = DemoBridge
-            list_ports = lambda: []
-        else:
-            device = importlib.import_module("cfs_device")
-            from serial.tools.list_ports import comports
-            bridge_factory, list_ports = device.Bridge, comports
-    except ImportError as error:
-        detail = f"Benötigte Python-Komponenten fehlen ({error}).\n\nIm Terminal installieren:\n{INSTALL_COMMAND}\n\nAlle Python-Dateien dieses Pakets müssen im selben Ordner liegen."
-        print(detail, file=sys.stderr)
-        try:
-            error_root = tk.Tk()
-            error_root.withdraw()
-            messagebox.showerror("Komponenten fehlen", detail, parent=error_root)
-            error_root.destroy()
-        except tk.TclError:
-            pass
-        return 1
-    try:
         root = tk.Tk()
     except tk.TclError as error:
         print(f"Das Fenster konnte nicht geöffnet werden: {error}", file=sys.stderr)
         return 1
-    app_class = make_application(tk, ttk, {"colorchooser": colorchooser, "filedialog": filedialog, "messagebox": messagebox},
-                                 codec, bridge_factory, list_ports, args.demo, registry)
-    app_class(root)
+    from cfs_startup import StartupScreen
+    splash = StartupScreen(root,tk,ttk,update_data,APP_VERSION)
+    loaded = queue.Queue()
+    exit_code = [0]
+    def load_backend():
+        try:
+            codec = importlib.import_module("cfs_codec")
+            registry_module = importlib.import_module("cfs_registry")
+            registry_path = args.registry or registry_module.DEFAULT_REGISTRY_PATH
+            registry = registry_module.ProfileRegistry(registry_path) if registry_path.exists() else None
+            if args.demo:
+                factory,ports = DemoBridge,lambda: []
+            else:
+                device = importlib.import_module("cfs_device")
+                from serial.tools.list_ports import comports
+                factory,ports = device.Bridge,comports
+            loaded.put((codec,registry,factory,ports))
+        except Exception as error:loaded.put(error)
+    def ready():
+        try:result = loaded.get_nowait()
+        except queue.Empty:
+            root.after(20,ready);return
+        try:
+            if isinstance(result,Exception):raise result
+            codec,registry,factory,ports = result
+            splash.text.set('Oberfläche vorbereiten…')
+            app_class = make_application(tk,ttk,{"colorchooser":colorchooser,"filedialog":filedialog,"messagebox":messagebox},
+                                         codec,factory,ports,args.demo,registry)
+            app_class(root)
+            splash.close()
+        except Exception as error:
+            exit_code[0] = 1
+            detail = str(error)
+            if isinstance(error,ImportError):detail += "\n\nBenötigte Pakete installieren:\n"+INSTALL_COMMAND
+            print(detail,file=sys.stderr)
+            messagebox.showerror('Start fehlgeschlagen',detail,parent=splash.window)
+            root.destroy()
+    threading.Thread(target=load_backend,daemon=True,name='cfs-startup').start()
+    root.after(20,ready)
     root.mainloop()
-    return 0
+    return exit_code[0]
 
 
 if __name__ == "__main__":

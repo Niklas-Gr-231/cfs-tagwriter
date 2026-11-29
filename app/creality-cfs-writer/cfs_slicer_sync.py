@@ -56,21 +56,25 @@ def info_for(path):
     return read_profile_info(info) if info.exists() else {}
 
 
-def prepare(registry,paths,password=None,dependencies=None,*,ssh_factory=None):
+def prepare(registry,paths,password=None,dependencies=None,*,ssh_factory=None,progress=None):
+    from cfs_progress import report
     paths=sorted({Path(p).expanduser().resolve() for p in paths})
     if not paths:raise ValueError('Bitte gespeicherte JSON-Filamentprofile auswählen.')
+    report(progress,'Materialkatalog vom ausgewählten Drucker laden…')
     printer=deepcopy(registry.printer);catalog=registry.cloud_catalog(fresh=True)
     version=str(catalog.get('service_version',''))
     if not re.fullmatch(r'\d+\.\d+\.\d+',version) or tuple(map(int,version.split('.')))<(2,1,0):
         raise ValueError('Slicer-Vorrang benötigt Druckerdienst 2.1.0. Bitte über „Druckerdienst prüfen / aktualisieren“ manuell installieren.')
     factory=ssh_factory or PrinterSSH
     remote=factory(printer['ip'],Path(registry.path).parent/'state/known_hosts',password or None)
+    report(progress,'SSH-Verbindung und Druckerdatenbank prüfen…')
     with connection_session(remote):
         status=remote.read_status();_,database=remote.read_database()
         model,nozzle=catalog['printer_int_name'],catalog['nozzle_diameter']
         actual=str(status.get('configfile',{}).get('settings',{}).get('extruder',{}).get('nozzle_diameter',''))
         if actual!=nozzle:raise ValueError('Aktuelle Druckerdüse passt nicht zum Profilkatalog.')
         if {r.get('printerIntName') for r in database.get('result',{}).get('list',[])}!={model}:raise ValueError('Druckermodell passt nicht zum aktuellen Katalog.')
+        report(progress,'Gespeicherte Slicerdateien und Abhängigkeiten prüfen…')
         checks=checks_for(paths,dependencies)
         resolved=resolved_profiles(paths,dependencies)
         from cfs_locking import locked_file
@@ -89,7 +93,8 @@ def prepare(registry,paths,password=None,dependencies=None,*,ssh_factory=None):
                     if ref in references and references[ref]['identity']!=profile['identity']:raise ValueError('Mehrere Druckerprofile beanspruchen dieselbe Cloud-ID; Zuordnung zuerst klären.')
                     references[ref]=profile
             details={}
-            for path,raw,params in resolved:
+            for number,(path,raw,params) in enumerate(resolved):
+                report(progress,'Slicerprofile abgleichen',number,len(resolved),'Profile')
                 if raw.get('from')!='User' and 'filament_settings_id' not in raw:raise ValueError('Kein eigenes Filamentprofil: '+path.name)
                 info=info_for(path);account=str(info.get('user_id',''));cloud_id=str(info.get('setting_id',''))
                 if not re.fullmatch(r'[0-9]+',account) or not re.fullmatch(r'[0-9a-f]{24}',cloud_id):account=cloud_id=None
@@ -138,20 +143,25 @@ def prepare(registry,paths,password=None,dependencies=None,*,ssh_factory=None):
                         if before.get(key)!=value:diff[section+'.'+key]={'vorher':before.get(key),'Slicer':value}
                 details[identity]={'filename':path.name,'changes':diff,'new':target is None}
                 entry.update(identity=identity,cloud_id=cloud_id,account=account);known['files'][str(path)]=entry
+            report(progress,'Slicerprofile abgleichen',len(resolved),len(resolved),'Profile')
             verify_sources(checks);write_json(identity_path,known);identity_path.chmod(0o600)
         bundle=validate_bundle({'format':FORMAT,'schema_version':2,'source':{'printer_int_name':model,'nozzle_diameter':nozzle},'profiles':profiles})
         if registry.printer!=printer:raise ValueError('Druckerauswahl während der Vorschau geändert.')
         def reuse_target(address,known_hosts,secret):
             if address!=printer['ip'] or secret!=(password or None):raise ValueError('Druckerauswahl während der Vorschau geändert.')
             return remote
+        report(progress,'Änderungsplan mit Drucker abgleichen…')
         preview=transfer(registry,bundle,password,ssh_factory=reuse_target)
         verify_sources(checks)
         return {'bundle':bundle,'preview':preview,'source_checks':checks,'details':details,'printer':printer}
 
 
-def apply(registry,prepared,password=None,*,ssh_factory=None):
+def apply(registry,prepared,password=None,*,ssh_factory=None,progress=None):
+    from cfs_progress import report
     if registry.printer!=prepared['printer']:raise ValueError('Zieldrucker seit der Vorschau geändert.')
+    report(progress,'Gespeicherten Slicerstand vor Übertragung prüfen…')
     verify_sources(prepared['source_checks'])
+    report(progress,'Slicerwerte auf den Drucker übertragen und bestätigen…')
     result=transfer(registry,prepared['bundle'],password,preview=prepared['preview'],ssh_factory=ssh_factory)
     try:verify_sources(prepared['source_checks'])
     except (ValueError,OSError):result['source_warning']='Während der Übertragung wurde im Slicer weitergespeichert. Der bestätigte Vorschaustand wurde übertragen; bitte erneut abgleichen.'

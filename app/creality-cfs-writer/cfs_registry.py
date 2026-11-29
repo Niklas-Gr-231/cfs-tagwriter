@@ -75,9 +75,34 @@ class ProfileRegistry:
         self._cloud_cache_at = 0.0
         self._cloud_cache_key = None
         self._cloud_lock = threading.RLock()
+        self._file_lock = threading.RLock()
+        self._file_cache = None
+        self._file_signature = None
         self._load()
 
     def _load(self) -> dict:
+        # Callers may edit their snapshot before an atomic save.
+        return deepcopy(self._read_data())
+
+    def _read_data(self) -> dict:
+        # Reuse validation only while the actual local file is unchanged.
+        # No TTL: edits, deletion and atomic replacement are seen on the next call.
+        with self._file_lock:
+            try:
+                stat = self.path.stat()
+                signature = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+            except OSError as exc:
+                raise RegistryError("BAD_REGISTRY", f"Profilzuordnung kann nicht gelesen werden: {self.path}") from exc
+            if self._file_cache is not None and signature == self._file_signature:
+                return self._file_cache
+            data = self._read_validated()
+            after = self.path.stat()
+            final = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+            if signature == final:
+                self._file_cache, self._file_signature = data, signature
+            return data
+
+    def _read_validated(self) -> dict:
         try:
             data = json.loads(self.path.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as exc:
@@ -113,7 +138,7 @@ class ProfileRegistry:
 
     @property
     def entries(self) -> list[dict]:
-        return deepcopy(self._load()["profiles"])
+        return deepcopy(self._read_data()["profiles"])
 
     @property
     def registration_status(self) -> str:
@@ -124,11 +149,11 @@ class ProfileRegistry:
 
     @property
     def sync_source(self) -> str:
-        return str(self._load().get("sync_source", "local_profiles"))
+        return str(self._read_data().get("sync_source", "local_profiles"))
 
     @property
     def printer(self) -> dict:
-        return deepcopy(self._load().get("printer", {}))
+        return deepcopy(self._read_data().get("printer", {}))
 
     def printer_choices(self) -> list[dict]:
         """Remember endpoints for printers using this account's fixed mappings."""

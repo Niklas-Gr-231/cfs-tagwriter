@@ -1,6 +1,19 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """Phase-based progress: measured counts when available, otherwise activity."""
 import re
+import math
+
+
+def show_activity(bar,update):
+    """Count real work when measurable, otherwise bounce without invented percent."""
+    current,total=update.get('current'),update.get('total')
+    known=all(isinstance(v,(int,float)) and math.isfinite(v) for v in (current,total)) and total>0
+    if known:
+        bar.stop();bar.configure(mode='determinate',maximum=total,value=max(0,min(current,total)))
+    else:
+        if str(bar.cget('mode'))!='indeterminate':bar.configure(mode='indeterminate',maximum=100,value=0)
+        # Tk start is idempotent; also start bars initially created indeterminate.
+        bar.start(25)
 
 
 def report(callback,phase,current=None,total=None,unit='',detail=''):

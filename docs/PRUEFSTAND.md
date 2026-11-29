@@ -1,4 +1,4 @@
-# Prüfstand der Git-Ausgabe 3.8.1
+# Prüfstand der Git-Ausgabe 3.8.2
 
 Am 26.11.2026 wurde die Git-Ausgabe lokal auf Linux mit Python 3.12 in einer
 frischen virtuellen Umgebung geprüft. Die Installation erfolgte ausschließlich
@@ -183,3 +183,19 @@ Die Oberflächenprüfung stellt sicher, dass Lesen und Schreiben dieselbe
 Aktionsleiste in Abschnitt 02 verwenden, Etiketten erreichbar bleiben und
 keine separate Sektion 04 mehr angezeigt wird. Die bestehenden Lese-/Schreib-
 und Zweiermodus-Prüfungen für CFS und ACE laufen in beiden Designs weiter.
+
+## Start und Aktivitätsanzeige 3.8.2
+
+- Selbständige Cachetests: unveränderte Datei wird nicht erneut gelesen;
+  Schnappschüsse sind getrennt, Änderungen, atomarer Austausch, Beschädigung
+  und Löschung werden bei der nächsten Abfrage erkannt.
+- Echte Tk-Tests in Hell/Dunkel halten den Slicerabgleich künstlich an und prüfen,
+  dass der sichtbare Balken weiterläuft. Bekannte Zähler wechseln auf gemessenen
+  Fortschritt. Keine echten Drucker oder Tags werden dafür angesprochen.
+- Der Starttest verzögert Backend-Importe und prüft mehrere UI-Takte sowie die
+  animierte Startanzeige und den anschließenden Übergang zum Hauptfenster.
+- Lokaler Vergleich: 2.000 Abfragen von Drucker/Profilquelle bei 250 synthetischen
+  Profilen, Median aus fünf Durchläufen, etwa 0,69 s vorher / 0,007 s nachher.
+  Dies misst diese Abfragen, keine allgemeine Start- oder Netzwerkbeschleunigung.
+- Lokale App- und Linux-Paketprüfung; Windows/macOS-Paketprüfungen erfolgen erst
+  bei ausdrücklicher Git-Freigabe. Druckerdienst und Bridge bleiben unverändert.

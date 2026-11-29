@@ -30,7 +30,18 @@ def release_notes(version):
     section=text[text.index(marker):]
     following=re.search(r'\n\*\*[0-9]+\.[0-9]+\.[0-9]+ ·',section)
     if following:section=section[:following.start()]
-    return '# CFS Tagwriter '+version+'\n\n'+section.strip()+'\n\nÄltere Versionen bleiben unter Releases und Tags verfügbar. Persönliche Profile und Zugangsdaten sind nicht enthalten.\n'
+    notes='# CFS Tagwriter '+version+'\n\n'+section.strip()+'\n\nÄltere Versionen bleiben unter Releases und Tags verfügbar. Persönliche Profile und Zugangsdaten sind nicht enthalten.\n'
+    if (ROOT/'docs/SCREENSHOTS.md').is_file():
+        base='https://raw.githubusercontent.com/Niklas-Gr-231/cfs-tagwriter/v'+version+'/docs/screenshots/'
+        pictures=[('Lesen & Schreiben · Dunkel','main-dark.png'),('Zwei Tags · Hell','two-tags-light.png'),
+                  ('Etikettenvorschau · Hell','labels-light.png'),('Slicerabgleich · Dunkel','profile-sync-dark.png')]
+        notes+='\n## Einblicke in die App\n\nEchte App-Aufnahmen mit ausschließlich künstlichen Demo-Daten; keine persönlichen Profile, Druckerzugänge oder Desktop-Inhalte. Beispielwerte sind keine Kalibrierempfehlung.\n\n'
+        notes+='| '+pictures[0][0]+' | '+pictures[1][0]+' |\n| --- | --- |\n'
+        for offset in (0,2):
+            if offset:notes+='| '+pictures[offset][0]+' | '+pictures[offset+1][0]+' |\n'
+            notes+='| '+' | '.join('!['+title+']('+base+file+')' for title,file in pictures[offset:offset+2])+' |\n'
+        notes+='\n[Galerie und Angaben zur Erstellung](https://github.com/Niklas-Gr-231/cfs-tagwriter/blob/v'+version+'/docs/SCREENSHOTS.md)\n'
+    return notes
 
 
 def build(destination,tag=None):

@@ -10,6 +10,11 @@ def open_page(app,tk,ttk,title,*,scroll=False):
     page=ttk.Frame(app.root);page.pack(fill='both',expand=True)
     old_min=app.root.minsize();app.root.minsize(1000,700)
     bar=ttk.Frame(page,padding=(18,10));bar.pack(fill='x')
+    activity=ttk.Frame(page,padding=(18,8));activity.pack(side='bottom',fill='x')
+    activity.columnconfigure(0,weight=1)
+    ttk.Label(activity,textvariable=app.status_var,style='Hint.TLabel',wraplength=760).grid(row=0,column=0,sticky='w')
+    progress=ttk.Progressbar(activity,mode='determinate',length=170,maximum=1,value=0)
+    progress.grid(row=0,column=1,sticky='e',padx=(12,0))
     viewport=ttk.Frame(page);viewport.pack(fill='both',expand=True)
     if scroll:
         canvas=tk.Canvas(viewport,highlightthickness=0,yscrollincrement=4)
@@ -51,6 +56,6 @@ def open_page(app,tk,ttk,title,*,scroll=False):
         if event.widget is page:app.theme_var.trace_remove('write',trace)
     page.bind('<Destroy>',destroyed)
     app.close_main_page=close
-    app.main_page_fields={'body':body,'back':back,'appearance':appearance,'title':title}
+    app.main_page_fields={'body':body,'back':back,'appearance':appearance,'title':title,'progress':progress}
     app.apply_theme(persist=False)
     return body,close
